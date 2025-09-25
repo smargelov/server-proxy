@@ -1,0 +1,36 @@
+# Environment variables
+.env
+*.env.local
+
+# NPM data (не коммитим данные Nginx Proxy Manager)
+docker/data/
+docker/letsencrypt/
+docker/mysql/
+
+# Backups
+backups/
+*.backup
+*.tar.gz
+*.sql
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# Logs
+*.log
+npm-debug.log*
+docker/logs/
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/

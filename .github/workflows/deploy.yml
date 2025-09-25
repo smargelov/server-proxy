@@ -1,0 +1,236 @@
+name: Deploy Nginx Proxy Manager
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'docker/**'
+      - 'scripts/**'
+      - 'configs/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Действие для выполнения'
+        required: true
+        default: 'deploy'
+        type: choice
+        options:
+          - deploy
+          - restart
+          - backup
+          - check-status
+
+env:
+  TZ: 'Europe/Moscow'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Deploy to DigitalOcean
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+    
+    - name: Setup deployment info
+      run: |
+        echo "🚀 Deployment started by: ${{ github.actor }}"
+        echo "📦 Repository: ${{ github.repository }}"
+        echo "🔧 Branch: ${{ github.ref_name }}"
+        echo "💬 Commit: ${{ github.event.head_commit.message || 'Manual trigger' }}"
+        echo "🕐 Time: $(date)"
+    
+    - name: Deploy to server
+      uses: appleboy/ssh-action@v1.0.0
+      with:
+        host: ${{ secrets.SERVER_HOST }}
+        username: ${{ secrets.SERVER_USER }}
+        key: ${{ secrets.SERVER_SSH_KEY }}
+        port: ${{ secrets.SERVER_PORT || 22 }}
+        script_stop: false
+        script: |
+          set -e
+          
+          echo "=========================================="
+          echo "🚀 Starting deployment process..."
+          echo "=========================================="
+          
+          # Определяем действие
+          ACTION="${{ github.event.inputs.action || 'deploy' }}"
+          echo "📋 Action: $ACTION"
+          
+          # Проверяем и создаем директории если нужно
+          mkdir -p ~/proxy/{docker,scripts,configs,backups}
+          
+          # Клонируем или обновляем репозиторий
+          if [ ! -d "~/proxy/.git" ]; then
+            echo "📥 Cloning repository for the first time..."
+            cd ~
+            rm -rf proxy.tmp
+            git clone https://github.com/${{ github.repository }} proxy.tmp
+            
+            # Сохраняем важные локальные файлы если они есть
+            if [ -d "proxy/docker" ]; then
+              [ -f "proxy/docker/.env" ] && cp proxy/docker/.env proxy.tmp/docker/.env
+              [ -d "proxy/docker/data" ] && mv proxy/docker/data proxy.tmp/docker/
+              [ -d "proxy/docker/letsencrypt" ] && mv proxy/docker/letsencrypt proxy.tmp/docker/
+              [ -d "proxy/docker/mysql" ] && mv proxy/docker/mysql proxy.tmp/docker/
+            fi
+            
+            # Заменяем директорию
+            rm -rf proxy
+            mv proxy.tmp proxy
+            cd ~/proxy
+          else
+            echo "📥 Updating existing repository..."
+            cd ~/proxy
+            
+            # Сохраняем локальные изменения
+            git stash push -m "Auto stash before pull" || true
+            
+            # Обновляем репозиторий
+            git fetch origin
+            git reset --hard origin/${{ github.ref_name }}
+            
+            # Восстанавливаем .env если был в stash
+            git stash list | grep "Auto stash before pull" && git stash pop || true
+          fi
+          
+          # Копируем файлы в нужные места
+          echo "📋 Copying configuration files..."
+          cp -r docker/* ~/proxy/docker/ 2>/dev/null || true
+          cp scripts/*.sh ~/proxy/scripts/ 2>/dev/null || true
+          [ -d "configs" ] && cp -r configs/* ~/proxy/configs/ 2>/dev/null || true
+          
+          # Делаем скрипты исполняемыми
+          chmod +x ~/proxy/scripts/*.sh
+          
+          # Выполняем действие
+          case "$ACTION" in
+            deploy)
+              echo "🚀 Running deployment..."
+              if [ -f ~/proxy/scripts/deploy.sh ]; then
+                ~/proxy/scripts/deploy.sh
+              else
+                echo "⚠️  Deploy script not found, running docker-compose directly..."
+                cd ~/proxy/docker
+                [ ! -f .env ] && [ -f .env.example ] && cp .env.example .env
+                docker-compose pull
+                docker-compose up -d
+              fi
+              ;;
+              
+            restart)
+              echo "♻️  Restarting containers..."
+              cd ~/proxy/docker
+              docker-compose restart
+              ;;
+              
+            backup)
+              echo "💾 Creating backup..."
+              ~/proxy/scripts/backup.sh
+              ;;
+              
+            check-status)
+              echo "📊 Checking status..."
+              cd ~/proxy/docker
+              docker-compose ps
+              ;;
+              
+            *)
+              echo "❌ Unknown action: $ACTION"
+              exit 1
+              ;;
+          esac
+          
+          echo "=========================================="
+          echo "✅ Action completed successfully!"
+          echo "=========================================="
+    
+    - name: Verify deployment
+      if: success() && (github.event.inputs.action == 'deploy' || github.event.inputs.action == '')
+      uses: appleboy/ssh-action@v1.0.0
+      with:
+        host: ${{ secrets.SERVER_HOST }}
+        username: ${{ secrets.SERVER_USER }}
+        key: ${{ secrets.SERVER_SSH_KEY }}
+        port: ${{ secrets.SERVER_PORT || 22 }}
+        script: |
+          echo "🔍 Verifying deployment..."
+          
+          cd ~/proxy/docker
+          
+          # Проверяем статус контейнеров
+          echo "📊 Container status:"
+          docker-compose ps
+          
+          # Проверяем доступность сервиса
+          echo ""
+          echo "🌐 Service availability check:"
+          
+          # Проверяем админ-панель
+          if curl -s -o /dev/null -w "Admin panel (port 81): %{http_code}\n" http://localhost:81; then
+            echo "✅ Admin panel is accessible"
+          else
+            echo "⚠️  Admin panel is not responding yet"
+          fi
+          
+          # Проверяем основные порты
+          echo "HTTP (port 80): $(curl -s -o /dev/null -w "%{http_code}" http://localhost || echo "Not responding")"
+          echo "HTTPS (port 443): $(curl -s -o /dev/null -w "%{http_code}" -k https://localhost || echo "Not responding")"
+          
+          # Показываем последние логи
+          echo ""
+          echo "📜 Recent logs:"
+          docker-compose logs --tail=20 nginx-proxy-manager 2>&1 | grep -E "(error|Error|ERROR|started|Started|ready|Ready)" || true
+          
+          # Информация о ресурсах
+          echo ""
+          echo "💾 Disk usage:"
+          df -h ~/proxy | tail -1
+          
+          echo ""
+          echo "🐳 Docker images:"
+          docker images | grep -E "(nginx-proxy|mariadb)" | head -5
+    
+    - name: Send notification
+      if: always()
+      uses: appleboy/ssh-action@v1.0.0
+      continue-on-error: true
+      with:
+        host: ${{ secrets.SERVER_HOST }}
+        username: ${{ secrets.SERVER_USER }}
+        key: ${{ secrets.SERVER_SSH_KEY }}
+        port: ${{ secrets.SERVER_PORT || 22 }}
+        script: |
+          # Создаем лог деплоя
+          LOG_FILE=~/proxy/backups/deploy_$(date +%Y%m%d_%H%M%S).log
+          cat > $LOG_FILE << EOF
+          Deployment Report
+          =================
+          Date: $(date)
+          Status: ${{ job.status }}
+          Actor: ${{ github.actor }}
+          Repository: ${{ github.repository }}
+          Branch: ${{ github.ref_name }}
+          Commit: ${{ github.sha }}
+          Message: ${{ github.event.head_commit.message || 'Manual trigger' }}
+          Action: ${{ github.event.inputs.action || 'deploy' }}
+          EOF
+          
+          echo "📄 Deployment log saved to: $LOG_FILE"
+
+  notify-failure:
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: failure()
+    
+    steps:
+    - name: Notify about failure
+      run: |
+        echo "❌ Deployment failed!"
+        echo "Actor: ${{ github.actor }}"
+        echo "Please check the logs for details."
