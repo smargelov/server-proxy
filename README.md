@@ -1,6 +1,8 @@
 # 🚀 Server Proxy Configuration
 
-> Централизованная конфигурация Nginx Proxy Manager для управления reverse proxy, SSL сертификатами и маршрутизацией на сервере.
+> Централизованная конфигурация **Nginx Proxy Manager** для управления reverse proxy, SSL сертификатами и маршрутизацией на сервере.
+
+⚠️ **Важно для frontend-разработчиков:** В этом проекте NPM = **Nginx Proxy Manager**, а НЕ Node Package Manager!
 
 [![Deploy Status](https://github.com/smargelov/server-proxy/workflows/Deploy%20Nginx%20Proxy%20Manager/badge.svg)](https://github.com/smargelov/server-proxy/actions)
 
@@ -138,10 +140,10 @@ ls -la ~/.ssh/
 **Создайте новый SSH ключ:**
 ```bash
 # Рекомендуется использовать Ed25519 (более безопасный и быстрый)
-ssh-keygen -t ed25519 -C "github-actions-npm" -f ~/.ssh/id_ed25519_npm
+ssh-keygen -t ed25519 -C "github-actions-proxy" -f ~/.ssh/id_ed25519_proxy
 
 # Или классический RSA (если Ed25519 не поддерживается)
-ssh-keygen -t rsa -b 4096 -C "github-actions-npm" -f ~/.ssh/id_rsa_npm
+ssh-keygen -t rsa -b 4096 -C "github-actions-proxy" -f ~/.ssh/id_rsa_proxy
 ```
 
 **При создании ключа:**
@@ -158,20 +160,20 @@ eval "$(ssh-agent -s)"
 echo "Host *
   AddKeysToAgent yes
   UseKeychain yes
-  IdentityFile ~/.ssh/id_ed25519_npm" >> ~/.ssh/config
+  IdentityFile ~/.ssh/id_ed25519_proxy" >> ~/.ssh/config
 
 # Добавьте ключ в agent
-ssh-add --apple-use-keychain ~/.ssh/id_ed25519_npm
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519_proxy
 ```
 
 **Скопируйте публичный ключ на сервер:**
 ```bash
 # Способ 1: Используя ssh-copy-id (рекомендуется)
-ssh-copy-id -i ~/.ssh/id_ed25519_npm.pub username@your-server-ip
+ssh-copy-id -i ~/.ssh/id_ed25519_proxy.pub username@your-server-ip
 
 # Способ 2: Вручную
 # Сначала скопируйте публичный ключ в буфер обмена
-cat ~/.ssh/id_ed25519_npm.pub | pbcopy
+cat ~/.ssh/id_ed25519_proxy.pub | pbcopy
 
 # Затем подключитесь к серверу
 ssh username@your-server-ip
@@ -185,7 +187,7 @@ chmod 600 ~/.ssh/authorized_keys
 
 **Проверьте подключение:**
 ```bash
-ssh -i ~/.ssh/id_ed25519_npm username@your-server-ip
+ssh -i ~/.ssh/id_ed25519_proxy username@your-server-ip
 # Должно подключиться без запроса пароля
 ```
 
@@ -196,10 +198,10 @@ ssh -i ~/.ssh/id_ed25519_npm username@your-server-ip
 **На macOS - скопируйте приватный ключ в буфер:**
 ```bash
 # Для Ed25519
-cat ~/.ssh/id_ed25519_npm | pbcopy
+cat ~/.ssh/id_ed25519_proxy | pbcopy
 
 # Или для RSA
-cat ~/.ssh/id_rsa_npm | pbcopy
+cat ~/.ssh/id_rsa_proxy | pbcopy
 
 # Ключ теперь в буфере обмена, готов для вставки
 ```
@@ -207,7 +209,7 @@ cat ~/.ssh/id_rsa_npm | pbcopy
 **Альтернативный способ - отобразить в терминале:**
 ```bash
 # Откройте ключ в текстовом редакторе
-cat ~/.ssh/id_ed25519_npm
+cat ~/.ssh/id_ed25519_proxy
 # Выделите всё от -----BEGIN до -----END, включая эти строки
 ```
 
@@ -484,10 +486,10 @@ ls -la ~/.ssh/
 ssh -vT username@server-ip
 
 # Скопировать ключ в буфер macOS
-cat ~/.ssh/id_ed25519_npm | pbcopy
+cat ~/.ssh/id_ed25519_proxy | pbcopy
 
 # Посмотреть fingerprint ключа
-ssh-keygen -lf ~/.ssh/id_ed25519_npm.pub
+ssh-keygen -lf ~/.ssh/id_ed25519_proxy.pub
 
 # Проверить, какие ключи загружены в ssh-agent
 ssh-add -l
@@ -496,7 +498,7 @@ ssh-add -l
 ssh-add -D
 
 # Добавить ключ в Keychain macOS
-ssh-add --apple-use-keychain ~/.ssh/id_ed25519_npm
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519_proxy
 ```
 
 ### Организация ключей
@@ -506,8 +508,8 @@ ssh-add --apple-use-keychain ~/.ssh/id_ed25519_npm
 ~/.ssh/
 ├── id_ed25519         # Основной личный ключ
 ├── id_ed25519.pub     # Публичный ключ
-├── id_ed25519_npm     # Ключ для этого проекта
-├── id_ed25519_npm.pub # Публичный ключ
+├── id_ed25519_proxy   # Ключ для Nginx Proxy Manager
+├── id_ed25519_proxy.pub # Публичный ключ
 ├── id_ed25519_work    # Рабочий ключ
 └── config             # Конфигурация SSH
 ```
@@ -517,16 +519,16 @@ ssh-add --apple-use-keychain ~/.ssh/id_ed25519_npm
 Создайте или отредактируйте `~/.ssh/config`:
 
 ```bash
-# Настройка для сервера с NPM
-Host npm-server
+# Настройка для сервера с Nginx Proxy Manager
+Host proxy-server
     HostName your.server.ip
     User your_username
-    IdentityFile ~/.ssh/id_ed25519_npm
+    IdentityFile ~/.ssh/id_ed25519_proxy
     AddKeysToAgent yes
     UseKeychain yes
 
 # Теперь можно подключаться так:
-# ssh npm-server
+# ssh proxy-server
 ```
 
 ## 🆘 Поддержка

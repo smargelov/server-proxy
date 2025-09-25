@@ -1,5 +1,7 @@
 # 🚀 Инструкция по настройке Server Proxy
 
+> ⚠️ **Для frontend-разработчиков:** NPM в этом документе = **Nginx Proxy Manager**, не Node Package Manager!
+
 Этот документ поможет вам настроить проект для вашего сервера.
 
 ## 📝 Что нужно изменить перед использованием
@@ -38,19 +40,19 @@ cd server-proxy
 ls -la ~/.ssh/
 
 # 2. Создайте новый ключ для этого проекта
-ssh-keygen -t ed25519 -C "npm-proxy-deploy" -f ~/.ssh/id_ed25519_npm
+ssh-keygen -t ed25519 -C "proxy-deploy" -f ~/.ssh/id_ed25519_proxy
 # Нажмите Enter дважды (без пароля для автоматизации)
 
 # 3. Скопируйте ПУБЛИЧНЫЙ ключ на сервер
-ssh-copy-id -i ~/.ssh/id_ed25519_npm.pub your_username@your_server_ip
+ssh-copy-id -i ~/.ssh/id_ed25519_proxy.pub your_username@your_server_ip
 
 # 4. Проверьте подключение
-ssh -i ~/.ssh/id_ed25519_npm your_username@your_server_ip
+ssh -i ~/.ssh/id_ed25519_proxy your_username@your_server_ip
 # Должно зайти без пароля
 exit
 
 # 5. Скопируйте ПРИВАТНЫЙ ключ для GitHub
-cat ~/.ssh/id_ed25519_npm | pbcopy
+cat ~/.ssh/id_ed25519_proxy | pbcopy
 echo "✅ Приватный ключ скопирован в буфер обмена!"
 ```
 
@@ -224,14 +226,14 @@ docker network create web
 **Решение:**
 ```bash
 # Проверьте права на ключ
-ls -la ~/.ssh/id_ed25519_npm
+ls -la ~/.ssh/id_ed25519_proxy
 # Должно быть: -rw------- (600)
 
 # Если нет, исправьте:
-chmod 600 ~/.ssh/id_ed25519_npm
+chmod 600 ~/.ssh/id_ed25519_proxy
 
 # Проверьте подключение с отладкой:
-ssh -vvv -i ~/.ssh/id_ed25519_npm username@server-ip
+ssh -vvv -i ~/.ssh/id_ed25519_proxy username@server-ip
 ```
 
 **Проблема:** "Ключ скопировался неправильно в GitHub"
@@ -239,8 +241,8 @@ ssh -vvv -i ~/.ssh/id_ed25519_npm username@server-ip
 **Проверка:**
 ```bash
 # Покажите первые и последние строки ключа:
-head -n 1 ~/.ssh/id_ed25519_npm
-tail -n 1 ~/.ssh/id_ed25519_npm
+head -n 1 ~/.ssh/id_ed25519_proxy
+tail -n 1 ~/.ssh/id_ed25519_proxy
 
 # Должно быть:
 # -----BEGIN OPENSSH PRIVATE KEY-----
@@ -255,7 +257,7 @@ tail -n 1 ~/.ssh/id_ed25519_npm
 brew install ssh-copy-id
 
 # Или скопируйте ключ вручную:
-cat ~/.ssh/id_ed25519_npm.pub | ssh username@server-ip 'cat >> ~/.ssh/authorized_keys'
+cat ~/.ssh/id_ed25519_proxy.pub | ssh username@server-ip 'cat >> ~/.ssh/authorized_keys'
 ```
 
 ### Не могу зайти в админ-панель
