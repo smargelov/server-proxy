@@ -16,8 +16,13 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
+# Получаем переменные из окружения
+if [ -f "$HOME/proxy/docker/.env" ]; then
+    source $HOME/proxy/docker/.env 2>/dev/null || true
+fi
+
 # Переменные
-PROXY_DIR=~/proxy
+PROXY_DIR=${PROXY_DIR:-~/proxy}
 DOCKER_DIR=$PROXY_DIR/docker
 BACKUP_DIR=$PROXY_DIR/backups
 

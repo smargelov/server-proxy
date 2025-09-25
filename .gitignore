@@ -2,6 +2,10 @@
 .env
 *.env.local
 
+# Credentials
+.credentials
+*.credentials
+
 # NPM data (не коммитим данные Nginx Proxy Manager)
 docker/data/
 docker/letsencrypt/

@@ -17,10 +17,19 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
-# Проверяем, что мы на сервере с правильным пользователем
-if [ "$USER" != "smargelov" ]; then
-    echo -e "${RED}❌ Этот скрипт должен запускаться от пользователя smargelov${NC}"
+# Получаем имя пользователя из переменных окружения или .env
+if [ -f "$HOME/proxy/docker/.env" ]; then
+    source $HOME/proxy/docker/.env 2>/dev/null || true
+fi
+
+TARGET_USER=${SERVER_USER:-$USER}
+PROXY_DIR=${PROXY_DIR:-~/proxy}
+
+# Проверяем, что скрипт запущен от правильного пользователя
+if [ "$USER" != "$TARGET_USER" ] && [ -n "$SERVER_USER" ]; then
+    echo -e "${RED}❌ Этот скрипт должен запускаться от пользователя $TARGET_USER${NC}"
     echo -e "${YELLOW}   Текущий пользователь: $USER${NC}"
+    echo -e "${YELLOW}   Если это ваш пользователь, установите SERVER_USER=$USER в .env${NC}"
     exit 1
 fi
 
@@ -34,8 +43,8 @@ echo ""
 
 # Создаем директории
 echo -e "${BLUE}📁 Создание директорий...${NC}"
-mkdir -p ~/proxy/{docker,backups,scripts,configs}
-mkdir -p ~/proxy/docker/{data,letsencrypt,mysql,logs}
+mkdir -p $PROXY_DIR/{docker,backups,scripts,configs}
+mkdir -p $PROXY_DIR/docker/{data,letsencrypt,mysql,logs}
 echo -e "${GREEN}   ✅ Директории созданы${NC}"
 
 # ============================================
@@ -117,38 +126,38 @@ echo -e "${BLUE}📋 Копирование конфигурационных ф�
 
 # Проверяем наличие файлов для копирования
 if [ -d "docker" ]; then
-    cp -r docker/* ~/proxy/docker/ 2>/dev/null || true
+    cp -r docker/* $PROXY_DIR/docker/ 2>/dev/null || true
     echo -e "${GREEN}   ✅ Docker файлы скопированы${NC}"
 fi
 
 if [ -d "scripts" ]; then
-    cp scripts/*.sh ~/proxy/scripts/ 2>/dev/null || true
-    chmod +x ~/proxy/scripts/*.sh
+    cp scripts/*.sh $PROXY_DIR/scripts/ 2>/dev/null || true
+    chmod +x $PROXY_DIR/scripts/*.sh
     echo -e "${GREEN}   ✅ Скрипты скопированы и сделаны исполняемыми${NC}"
 fi
 
 if [ -d "configs" ]; then
-    cp -r configs/* ~/proxy/configs/ 2>/dev/null || true
+    cp -r configs/* $PROXY_DIR/configs/ 2>/dev/null || true
     echo -e "${GREEN}   ✅ Конфигурации скопированы${NC}"
 fi
 
 # ============================================
 # Создание .env файла
 # ============================================
-if [ ! -f ~/proxy/docker/.env ]; then
-    if [ -f ~/proxy/docker/.env.example ]; then
-        cp ~/proxy/docker/.env.example ~/proxy/docker/.env
+if [ ! -f $PROXY_DIR/docker/.env ]; then
+    if [ -f $PROXY_DIR/docker/.env.example ]; then
+        cp $PROXY_DIR/docker/.env.example $PROXY_DIR/docker/.env
         
         # Генерируем случайные пароли
         DB_PASS=$(openssl rand -base64 32 | tr -d "=+/" | cut -c1-25)
         ROOT_PASS=$(openssl rand -base64 32 | tr -d "=+/" | cut -c1-25)
         
         # Заменяем пароли в .env файле
-        sed -i "s/changeme_npm_db_password_here/${DB_PASS}/g" ~/proxy/docker/.env
-        sed -i "s/changeme_mysql_root_password_here/${ROOT_PASS}/g" ~/proxy/docker/.env
+        sed -i "s/changeme_npm_db_password_here/${DB_PASS}/g" $PROXY_DIR/docker/.env
+        sed -i "s/changeme_mysql_root_password_here/${ROOT_PASS}/g" $PROXY_DIR/docker/.env
         
         echo -e "${YELLOW}⚠️  Создан файл .env с сгенерированными паролями${NC}"
-        echo -e "${BLUE}   Файл: ~/proxy/docker/.env${NC}"
+        echo -e "${BLUE}   Файл: $PROXY_DIR/docker/.env${NC}"
         echo -e "${YELLOW}   Обязательно сохраните пароли в безопасном месте!${NC}"
     else
         echo -e "${RED}❌ Не найден файл .env.example${NC}"
@@ -200,9 +209,9 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-User=smargelov
+User=$USER
 Group=docker
-WorkingDirectory=/home/smargelov/proxy/docker
+WorkingDirectory=$PROXY_DIR/docker
 ExecStart=/usr/local/bin/docker-compose up -d
 ExecStop=/usr/local/bin/docker-compose down
 ExecReload=/usr/local/bin/docker-compose restart
@@ -221,7 +230,7 @@ echo -e "${GREEN}   ✅ Systemd сервис создан и включен${NC}
 # Создание cron задачи для бэкапов
 # ============================================
 echo -e "${BLUE}⏰ Настройка автоматических бэкапов...${NC}"
-(crontab -l 2>/dev/null | grep -v "proxy/scripts/backup.sh"; echo "0 3 * * * /home/smargelov/proxy/scripts/backup.sh > /dev/null 2>&1") | crontab -
+(crontab -l 2>/dev/null | grep -v "proxy/scripts/backup.sh"; echo "0 3 * * * $PROXY_DIR/scripts/backup.sh > /dev/null 2>&1") | crontab -
 echo -e "${GREEN}   ✅ Cron задача для ежедневных бэкапов создана (3:00 AM)${NC}"
 
 # ============================================
@@ -235,10 +244,10 @@ echo ""
 echo -e "${BLUE}📋 Следующие шаги:${NC}"
 echo ""
 echo "1. Проверьте и при необходимости отредактируйте конфигурацию:"
-echo -e "   ${YELLOW}nano ~/proxy/docker/.env${NC}"
+echo -e "   ${YELLOW}nano $PROXY_DIR/docker/.env${NC}"
 echo ""
 echo "2. Запустите Nginx Proxy Manager:"
-echo -e "   ${YELLOW}cd ~/proxy/docker && docker-compose up -d${NC}"
+echo -e "   ${YELLOW}cd $PROXY_DIR/docker && docker-compose up -d${NC}"
 echo ""
 echo "3. Дождитесь запуска (около 30 секунд) и откройте админ-панель:"
 echo -e "   ${YELLOW}http://$(hostname -I | awk '{print $1}'):81${NC}"
@@ -250,10 +259,10 @@ echo ""
 echo "5. После входа обязательно измените email и пароль!"
 echo ""
 echo -e "${BLUE}📌 Полезные команды:${NC}"
-echo "   Просмотр логов:    docker-compose -f ~/proxy/docker/docker-compose.yml logs -f"
-echo "   Перезапуск:        docker-compose -f ~/proxy/docker/docker-compose.yml restart"
-echo "   Остановка:         docker-compose -f ~/proxy/docker/docker-compose.yml down"
-echo "   Создание бэкапа:   ~/proxy/scripts/backup.sh"
+echo "   Просмотр логов:    docker-compose -f $PROXY_DIR/docker/docker-compose.yml logs -f"
+echo "   Перезапуск:        docker-compose -f $PROXY_DIR/docker/docker-compose.yml restart"
+echo "   Остановка:         docker-compose -f $PROXY_DIR/docker/docker-compose.yml down"
+echo "   Создание бэкапа:   $PROXY_DIR/scripts/backup.sh"
 echo ""
 
 # Проверяем, нужно ли перелогиниться

@@ -1,6 +1,6 @@
 # 🚀 Server Proxy Configuration
 
-> Централизованная конфигурация Nginx Proxy Manager для управления reverse proxy, SSL сертификатами и маршрутизацией на сервере DigitalOcean.
+> Централизованная конфигурация Nginx Proxy Manager для управления reverse proxy, SSL сертификатами и маршрутизацией на сервере.
 
 [![Deploy Status](https://github.com/smargelov/server-proxy/workflows/Deploy%20Nginx%20Proxy%20Manager/badge.svg)](https://github.com/smargelov/server-proxy/actions)
 
@@ -33,17 +33,29 @@
 ```
 Internet
     ↓
-[DigitalOcean Server]
+[Server]
     ↓
 Nginx Proxy Manager (ports 80, 443, 81)
     ↓
 Docker Network (web)
-    ├── Quorum App
-    ├── n8n
+    ├── App 1
+    ├── App 2
     └── Other Services
 ```
 
 ## 🚀 Быстрый старт
+
+### 🤖 Автоматическая установка (через GitHub Actions)
+
+**После настройки GitHub Secrets, первый push автоматически:**
+1. Установит Docker и Docker Compose
+2. Настроит firewall
+3. Создаст необходимые директории
+4. Сгенерирует безопасные пароли для БД
+5. Настроит email для Let's Encrypt
+6. Запустит Nginx Proxy Manager
+
+Требуется только настроить GitHub Secrets!
 
 ### Требования
 
@@ -56,12 +68,12 @@ Docker Network (web)
 
 1. **Подключитесь к серверу:**
 ```bash
-ssh smargelov@your-server-ip
+ssh username@your-server-ip
 ```
 
 2. **Клонируйте репозиторий:**
 ```bash
-git clone https://github.com/smargelov/server-proxy ~/proxy
+git clone https://github.com/yourusername/server-proxy ~/proxy
 cd ~/proxy
 ```
 
@@ -69,6 +81,11 @@ cd ~/proxy
 ```bash
 chmod +x scripts/init-server.sh
 ./scripts/init-server.sh
+```
+
+⚠️ **ВАЖНО:** Перед запуском установите переменные окружения:
+```bash
+export SERVER_USER=$USER  # Или укажите в docker/.env
 ```
 
 4. **Настройте переменные окружения:**
@@ -109,22 +126,108 @@ docker-compose up -d
 
 ### 1. Создайте SSH ключ (если нет)
 
-На локальной машине:
+#### На macOS:
+
+**Проверьте существующие ключи:**
 ```bash
-ssh-keygen -t ed25519 -C "github-actions-npm"
-ssh-copy-id -i ~/.ssh/id_ed25519.pub smargelov@your-server-ip
+# Посмотрите, есть ли уже SSH ключи
+ls -la ~/.ssh/
+# Ищите файлы: id_rsa, id_ed25519, id_ecdsa
+```
+
+**Создайте новый SSH ключ:**
+```bash
+# Рекомендуется использовать Ed25519 (более безопасный и быстрый)
+ssh-keygen -t ed25519 -C "github-actions-npm" -f ~/.ssh/id_ed25519_npm
+
+# Или классический RSA (если Ed25519 не поддерживается)
+ssh-keygen -t rsa -b 4096 -C "github-actions-npm" -f ~/.ssh/id_rsa_npm
+```
+
+**При создании ключа:**
+- Нажмите Enter для сохранения в предложенном месте
+- Можно оставить пароль пустым для автоматизации (нажать Enter дважды)
+- Или установить пароль для дополнительной безопасности
+
+**Добавьте ключ в SSH-agent (опционально, для удобства):**
+```bash
+# Запустите ssh-agent
+eval "$(ssh-agent -s)"
+
+# Для macOS Monterey (12.0) и новее
+echo "Host *
+  AddKeysToAgent yes
+  UseKeychain yes
+  IdentityFile ~/.ssh/id_ed25519_npm" >> ~/.ssh/config
+
+# Добавьте ключ в agent
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519_npm
+```
+
+**Скопируйте публичный ключ на сервер:**
+```bash
+# Способ 1: Используя ssh-copy-id (рекомендуется)
+ssh-copy-id -i ~/.ssh/id_ed25519_npm.pub username@your-server-ip
+
+# Способ 2: Вручную
+# Сначала скопируйте публичный ключ в буфер обмена
+cat ~/.ssh/id_ed25519_npm.pub | pbcopy
+
+# Затем подключитесь к серверу
+ssh username@your-server-ip
+
+# На сервере добавьте ключ
+mkdir -p ~/.ssh
+chmod 700 ~/.ssh
+echo "ВСТАВЬТЕ_КЛЮЧ_ИЗ_БУФЕРА" >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+**Проверьте подключение:**
+```bash
+ssh -i ~/.ssh/id_ed25519_npm username@your-server-ip
+# Должно подключиться без запроса пароля
 ```
 
 ### 2. Добавьте секреты в GitHub
 
-В настройках репозитория → Settings → Secrets and variables → Actions:
+#### Получение приватного ключа для GitHub Actions:
+
+**На macOS - скопируйте приватный ключ в буфер:**
+```bash
+# Для Ed25519
+cat ~/.ssh/id_ed25519_npm | pbcopy
+
+# Или для RSA
+cat ~/.ssh/id_rsa_npm | pbcopy
+
+# Ключ теперь в буфере обмена, готов для вставки
+```
+
+**Альтернативный способ - отобразить в терминале:**
+```bash
+# Откройте ключ в текстовом редакторе
+cat ~/.ssh/id_ed25519_npm
+# Выделите всё от -----BEGIN до -----END, включая эти строки
+```
+
+#### Добавление в GitHub:
+
+1. Перейдите в ваш репозиторий на GitHub
+2. Settings → Secrets and variables → Actions
+3. Нажмите "New repository secret"
+4. Добавьте каждый секрет:
 
 | Секрет | Значение | Описание |
 |--------|----------|----------|
 | `SERVER_HOST` | `your.server.ip` | IP адрес или домен сервера |
-| `SERVER_USER` | `smargelov` | Имя пользователя на сервере |
+| `SERVER_USER` | `your_username` | Имя пользователя на сервере |
+| `LETSENCRYPT_EMAIL` | `your@email.com` | Email для Let's Encrypt сертификатов |
+| `SERVER_SSH_KEY` | `содержимое приватного ключа` | Приватный SSH ключ (из буфера обмена) |
 | `SERVER_PORT` | `22` | SSH порт (опционально) |
-| `SERVER_SSH_KEY` | `содержимое id_ed25519` | Приватный SSH ключ |
+| `SERVER_PATH` | `~/proxy` | Путь к проекту на сервере (опционально) |
+
+⚠️ **Важно:** Для `SERVER_SSH_KEY` вставьте содержимое из буфера (Cmd+V) - это весь приватный ключ вместе с -----BEGIN и -----END.
 
 ### 3. Workflow
 
@@ -198,19 +301,19 @@ networks:
 ### Примеры конфигураций
 
 <details>
-<summary><b>Quorum</b></summary>
+<summary><b>Example App</b></summary>
 
 ```yaml
 services:
-  quorum:
-    container_name: quorum
+  app:
+    container_name: my-app
     expose:
-      - "8545"
-      - "8546"
+      - "8080"
+      - "8081"
     networks:
       - web
     environment:
-      - VIRTUAL_HOST=quorum.yourdomain.com
+      - VIRTUAL_HOST=app.yourdomain.com
 ```
 </details>
 
@@ -368,6 +471,63 @@ docker-compose logs -f --tail=100
 ## 📝 Лицензия
 
 MIT License - см. файл [LICENSE](LICENSE)
+
+## 🔑 Управление SSH ключами на macOS
+
+### Полезные команды
+
+```bash
+# Посмотреть все SSH ключи
+ls -la ~/.ssh/
+
+# Проверить, какой ключ используется для сервера
+ssh -vT username@server-ip
+
+# Скопировать ключ в буфер macOS
+cat ~/.ssh/id_ed25519_npm | pbcopy
+
+# Посмотреть fingerprint ключа
+ssh-keygen -lf ~/.ssh/id_ed25519_npm.pub
+
+# Проверить, какие ключи загружены в ssh-agent
+ssh-add -l
+
+# Удалить все ключи из ssh-agent
+ssh-add -D
+
+# Добавить ключ в Keychain macOS
+ssh-add --apple-use-keychain ~/.ssh/id_ed25519_npm
+```
+
+### Организация ключей
+
+Рекомендуемая структура именования:
+```
+~/.ssh/
+├── id_ed25519         # Основной личный ключ
+├── id_ed25519.pub     # Публичный ключ
+├── id_ed25519_npm     # Ключ для этого проекта
+├── id_ed25519_npm.pub # Публичный ключ
+├── id_ed25519_work    # Рабочий ключ
+└── config             # Конфигурация SSH
+```
+
+### SSH Config для удобства
+
+Создайте или отредактируйте `~/.ssh/config`:
+
+```bash
+# Настройка для сервера с NPM
+Host npm-server
+    HostName your.server.ip
+    User your_username
+    IdentityFile ~/.ssh/id_ed25519_npm
+    AddKeysToAgent yes
+    UseKeychain yes
+
+# Теперь можно подключаться так:
+# ssh npm-server
+```
 
 ## 🆘 Поддержка
 

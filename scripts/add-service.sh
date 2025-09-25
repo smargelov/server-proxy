@@ -50,9 +50,15 @@ fi
 read -p "Требуется поддержка WebSocket? (y/n) [n]: " WEBSOCKET
 WEBSOCKET=${WEBSOCKET:-n}
 
+# Получаем базовые пути
+if [ -f "$HOME/proxy/docker/.env" ]; then
+    source $HOME/proxy/docker/.env 2>/dev/null || true
+fi
+
 # Путь к проекту
-read -p "Путь к проекту сервиса [~/code/$SERVICE_NAME]: " PROJECT_PATH
-PROJECT_PATH=${PROJECT_PATH:-~/code/$SERVICE_NAME}
+DEFAULT_PROJECT_PATH="${HOME}/code/$SERVICE_NAME"
+read -p "Путь к проекту сервиса [$DEFAULT_PROJECT_PATH]: " PROJECT_PATH
+PROJECT_PATH=${PROJECT_PATH:-$DEFAULT_PROJECT_PATH}
 
 echo ""
 echo -e "${BLUE}📋 Проверка введенных данных:${NC}"

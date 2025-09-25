@@ -16,7 +16,13 @@ NC='\033[0m'
 echo -e "${BLUE}🔄 Обновление Nginx Proxy Manager${NC}"
 echo "====================================="
 
-DOCKER_DIR=~/proxy/docker
+# Получаем переменные из окружения
+if [ -f "$HOME/proxy/docker/.env" ]; then
+    source $HOME/proxy/docker/.env 2>/dev/null || true
+fi
+
+PROXY_DIR=${PROXY_DIR:-~/proxy}
+DOCKER_DIR=$PROXY_DIR/docker
 
 # Проверяем директорию
 if [ ! -d "$DOCKER_DIR" ]; then
@@ -33,7 +39,7 @@ echo ""
 
 # Создаем бэкап
 echo -e "${BLUE}💾 Создание резервной копии перед обновлением...${NC}"
-~/proxy/scripts/backup.sh
+$PROXY_DIR/scripts/backup.sh
 echo ""
 
 # Проверяем доступные обновления

@@ -14,8 +14,14 @@ BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
+# Получаем переменные из окружения
+if [ -f "$HOME/proxy/docker/.env" ]; then
+    source $HOME/proxy/docker/.env 2>/dev/null || true
+fi
+
 # Переменные
-DOCKER_DIR=~/proxy/docker
+PROXY_DIR=${PROXY_DIR:-~/proxy}
+DOCKER_DIR=$PROXY_DIR/docker
 NPM_CONTAINER="nginx-proxy-manager"
 DB_CONTAINER="nginx-proxy-manager-db"
 
@@ -183,7 +189,7 @@ echo ""
 echo -e "${CYAN}💾 Резервные копии:${NC}"
 echo "─────────────────────────────"
 
-BACKUP_DIR=~/proxy/backups
+BACKUP_DIR=$PROXY_DIR/backups
 if [ -d "$BACKUP_DIR" ]; then
     LAST_BACKUP=$(ls -t $BACKUP_DIR/npm_backup_*.tar.gz 2>/dev/null | head -1)
     if [ -n "$LAST_BACKUP" ]; then
@@ -209,7 +215,7 @@ echo -e "${CYAN}💡 Быстрые команды:${NC}"
 echo "─────────────────────────────"
 echo "Логи NPM:      docker logs -f $NPM_CONTAINER"
 echo "Перезапуск:    cd $DOCKER_DIR && docker-compose restart"
-echo "Бэкап:         ~/proxy/scripts/backup.sh"
+echo "Бэкап:         $PROXY_DIR/scripts/backup.sh"
 echo "Админ-панель:  http://$(hostname -I | awk '{print $1}'):81"
 echo ""
 

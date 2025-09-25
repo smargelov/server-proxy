@@ -14,9 +14,15 @@ YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m'
 
+# Получаем переменные из окружения
+if [ -f "$HOME/proxy/docker/.env" ]; then
+    source $HOME/proxy/docker/.env 2>/dev/null || true
+fi
+
 # Переменные
-BACKUP_DIR=~/proxy/backups
-DOCKER_DIR=~/proxy/docker
+PROXY_DIR=${PROXY_DIR:-~/proxy}
+BACKUP_DIR=$PROXY_DIR/backups
+DOCKER_DIR=$PROXY_DIR/docker
 
 echo -e "${BLUE}🔄 Восстановление Nginx Proxy Manager из резервной копии${NC}"
 echo "========================================================"
